@@ -251,6 +251,10 @@ mark { background: #FDE6B8; color: inherit; padding: 0 1px; border-radius: 2px; 
       <label class="champ" for="qui">Rempli par</label>
       <input type="text" id="qui" placeholder="Votre nom">
     </div>
+    <div>
+      <label class="champ" for="cons">Courriel du conseiller ACQ</label>
+      <input type="email" id="cons" placeholder="Adresse @acq.org (obligatoire)" required autocomplete="off">
+    </div>
     <!-- Personnalisation du programme : sous « Rempli par », au-dessus de l'affichage -->
     <div id="fiche" style="flex:1 1 100%"></div>
     <!-- **Recherche** : toutes les situations qui contiennent le mot, quel que
@@ -833,6 +837,7 @@ function selection() {
     chantier: $('#chantier').value.trim(),
     date_creation: $('#date').value || new Date().toISOString().slice(0, 10),
     rempli_par: $('#qui').value.trim(),
+    courriel_conseiller: $('#cons').value.trim().toLowerCase(),
     date: new Date().toISOString().slice(0, 10),
     situations: [...coches].sort((a, b) => a - b),
     tronc: tronc(),
@@ -1051,7 +1056,8 @@ function blocCourriel(s, code) {
     'Métier : ' + (s.metier_nom || s.metier),
     'Contexte : ' + (CTX[s.contexte] || s.contexte),
     'Situations retenues : ' + s.situations.length,
-    'Rempli par : ' + (s.rempli_par || ''), '',
+    'Rempli par : ' + (s.rempli_par || ''),
+    'Courriel du conseiller : ' + (s.courriel_conseiller || ''), '',
     '[DEBUT DE LA DEMANDE]', decoupe(code), '[FIN DE LA DEMANDE]'].join('\n');
 }
 function lienCourriel(s, code) {
@@ -1286,6 +1292,7 @@ async function reprendre() {
   $('#reprise').style.display = 'block';
   $('#qui').value = '';
   $('#qui').placeholder = "Nom du conseiller (obligatoire)";
+  $('#cons').value = s.courriel_conseiller || '';
 }
 {
   const _selection = selection;
@@ -1298,6 +1305,8 @@ async function reprendre() {
   manquants = function () {
     const liste = _manquants();
     if (REPRISE && !$('#qui').value.trim()) liste.push([$('#qui'), "Rempli par (conseiller)"]);
+    const cons = $('#cons').value.trim();
+    if (!/^[^@\s]+@acq\.org$/i.test(cons)) liste.push([$('#cons'), "Courriel du conseiller (adresse @acq.org)"]);
     return liste;
   };
   const _sujet = sujet;

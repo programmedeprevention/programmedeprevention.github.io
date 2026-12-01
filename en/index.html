@@ -250,6 +250,10 @@ mark { background: #FDE6B8; color: inherit; padding: 0 1px; border-radius: 2px; 
       <label class="champ" for="qui">Completed by</label>
       <input type="text" id="qui" placeholder="Your name">
     </div>
+    <div>
+      <label class="champ" for="cons">ACQ advisor email</label>
+      <input type="email" id="cons" placeholder="@acq.org address (required)" required autocomplete="off">
+    </div>
     <!-- Personnalisation du programme : sous « Rempli par », au-dessus de l'affichage -->
     <div id="fiche" style="flex:1 1 100%"></div>
     <!-- **Recherche** : toutes les situations qui contiennent le mot, quel que
@@ -830,6 +834,7 @@ function selection() {
     chantier: $('#chantier').value.trim(),
     date_creation: $('#date').value || new Date().toISOString().slice(0, 10),
     rempli_par: $('#qui').value.trim(),
+    courriel_conseiller: $('#cons').value.trim().toLowerCase(),
     date: new Date().toISOString().slice(0, 10),
     langue: $('#langue').value,
     document: $('#doc').value,
@@ -1050,6 +1055,7 @@ function blocCourriel(s, code) {
     'Context: ' + (CTX[s.contexte] || s.contexte),
     'Situations selected: ' + s.situations.length,
     'Completed by: ' + (s.rempli_par || ''),
+    'Advisor email: ' + (s.courriel_conseiller || ''),
     'Language: English', '',
     '[DEBUT DE LA DEMANDE]', decoupe(code), '[FIN DE LA DEMANDE]'].join('\n');
 }
@@ -1284,6 +1290,7 @@ async function reprendre() {
   $('#reprise').style.display = 'block';
   $('#qui').value = '';
   $('#qui').placeholder = "Advisor's name (required)";
+  $('#cons').value = s.courriel_conseiller || '';
 }
 {
   const _selection = selection;
@@ -1296,6 +1303,8 @@ async function reprendre() {
   manquants = function () {
     const liste = _manquants();
     if (REPRISE && !$('#qui').value.trim()) liste.push([$('#qui'), "Completed by (advisor)"]);
+    const cons = $('#cons').value.trim();
+    if (!/^[^@\s]+@acq\.org$/i.test(cons)) liste.push([$('#cons'), "Advisor email (@acq.org address)"]);
     return liste;
   };
   const _sujet = sujet;
