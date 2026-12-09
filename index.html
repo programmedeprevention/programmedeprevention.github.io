@@ -81,6 +81,14 @@ button.vif:hover { background: #e09612; }
 
 main { max-width: 1080px; margin: 0 auto; padding: 22px 20px 90px; }
 
+/* **Combiné : deux parties** (chantier, établissement), Martin, 9 décembre 2026 */
+.partie { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 14px; color:#fff;
+  padding:12px 16px; margin:8px 0 14px; font-size:16px; font-weight:bold; border-radius:3px; }
+.partie .pd { flex:1 1 100%; font-size:13px; font-weight:normal; opacity:.95; }
+.partie .pc { margin-left:auto; font-size:14px; background:rgba(255,255,255,.18); padding:2px 10px; border-radius:10px; }
+#partie_ch .partie { background:#2F6FA7; }
+#partie_et .partie { background:#6B8E23; }
+#partie_et .cadre { background:var(--papier); border:1px solid var(--trait); padding:14px 16px; margin-bottom:14px; }
 .avis {
   background: #FFF8E8; border-left: 4px solid var(--orange);
   padding: 12px 16px; margin-bottom: 22px; font-size: 14px;
@@ -235,6 +243,7 @@ mark { background: #FDE6B8; color: inherit; padding: 0 1px; border-radius: 2px; 
       <label class="champ" for="met3">3e métier <span class="aide">(facultatif)</span></label>
       <select id="met3"></select>
     </div>
+    <span id="ancre_lieux" style="display:none"></span>
     <div id="bloc_lieux" style="display:none;grid-column:1 / -1">
       <label class="champ">Type d'établissement <span class="oblig">requis</span></label>
       <div id="type_etab" style="display:flex;flex-wrap:wrap;gap:4px 24px;margin-bottom:8px;font-weight:600">
@@ -293,8 +302,9 @@ mark { background: #FDE6B8; color: inherit; padding: 0 1px; border-radius: 2px; 
     chacun dans son zip : le <strong>programme du chantier</strong>, avec la
     trousse d'accueil, et le <strong>programme de l'établissement</strong>.
     Chacun a son plan d'action; les politiques sont à signer dans les deux.
-    La grille montre les situations des deux contextes.
+    La grille ci-dessous (partie 1) est celle du <strong>chantier</strong>; les risques de l'<strong>établissement</strong> se cochent dans la partie 2, plus bas.
   </div>
+  <div id="partie_ch" style="display:none"><div class="partie">Partie 1 · Programme du chantier (PPC)<span class="pc" id="compte_ch"></span><span class="pd">Ces réponses vont <strong>seulement</strong> dans le programme du chantier : métiers, situations de la grille ci-dessous et personnalisation du chantier (plus haut).</span></div></div>
   <div class="avis" id="avis_mo" style="display:none;background:#FDF5E4;
        border-left-color:#F6A51A">
     Vous produisez le <strong>programme de prévention du chantier</strong>.
@@ -314,6 +324,11 @@ mark { background: #FDE6B8; color: inherit; padding: 0 1px; border-radius: 2px; 
   </div>
   <div id="tronc"></div>
   <div id="liste"></div>
+  <div id="partie_et" style="display:none">
+    <div class="partie">Partie 2 · Programme de l'établissement (PPE)<span class="pc" id="compte_et"></span><span class="pd">Ces réponses vont <strong>seulement</strong> dans le programme de l'établissement : type d'établissement, risques de l'ancien tableau à cocher et identification de l'établissement.</span></div>
+    <div class="cadre" id="zone_etab"></div>
+    <div class="cadre" id="fiche_etab" style="display:none"></div>
+  </div>
   <div class="avis" id="envoye" style="display:none;background:#EEF4EE;border-left-color:#6B8E23;margin-top:22px">
     <strong>Votre demande a été transmise à l'ACQ.</strong>
     Merci. Votre programme de prévention sera préparé à partir de vos réponses,
@@ -394,15 +409,16 @@ function situationsEtablissement() {
   return [...s].sort((a, b) => a - b);
 }
 function majComptes() {
+  majParties();
   document.querySelectorAll('#risques_etab details').forEach(d => {
     const n = d.querySelectorAll('input:checked').length;
-    d.querySelector('.compte').textContent = n ? ` (${n})` : '';
+    d.querySelector('.n_risq').textContent = n ? ` (${n})` : '';
   });
 }
 function remplirRisques() {
   const z = $('#risques_etab');
   if (!z || z.children.length) return;
-  z.innerHTML = RISQ.groupes.map(g => `<details style="margin:2px 0"><summary style="cursor:pointer;font-weight:600">${g.nom}<span class="compte"></span></summary>
+  z.innerHTML = RISQ.groupes.map(g => `<details style="margin:2px 0"><summary style="cursor:pointer;font-weight:600">${g.nom}<span class="n_risq" style="color:var(--orange);margin-left:6px"></span></summary>
     <div style="display:flex;flex-wrap:wrap;gap:2px 20px;padding:4px 0 8px 18px">${g.items.map(i =>
       `<label style="white-space:nowrap"><input type="checkbox" value="${i.code}"> ${i.nom}</label>`).join('')}</div></details>`).join('');
   z.addEventListener('change', e => {
@@ -437,9 +453,21 @@ document.addEventListener('change', e => {
   applique();
   dessineTronc();
 });
+function majParties() {
+  if (!estDouble() || !$('#compte_ch')) return;
+  $('#compte_ch').textContent = `${coches.size} situations`;
+  $('#compte_et').textContent = `${situationsEtablissement().length} situations`;
+}
 function majLieux() {
   const etab = estEtabSeul(), dbl = estDouble();
   if ($('#bloc_lieux')) $('#bloc_lieux').style.display = (etab || dbl) ? 'block' : 'none';
+  // **Combiné : partie 1 (chantier) et partie 2 (établissement)** bien séparées
+  const bloc = $('#bloc_lieux');
+  if (bloc && dbl && bloc.parentElement !== $('#zone_etab')) $('#zone_etab').appendChild(bloc);
+  if (bloc && !dbl && $('#ancre_lieux') && bloc.previousElementSibling !== $('#ancre_lieux')) $('#ancre_lieux').after(bloc);
+  if ($('#partie_ch')) $('#partie_ch').style.display = dbl ? 'block' : 'none';
+  if ($('#partie_et')) $('#partie_et').style.display = dbl ? 'block' : 'none';
+  majParties();
   for (const id of ['#met', '#met2', '#met3']) if ($(id)) $(id).parentElement.style.display = etab ? 'none' : '';
 }
 
@@ -641,8 +669,10 @@ function dessineFiche() {
       <em>requis</em> sont obligatoires; un champ facultatif laissé vide reste à remplir à la main.
     </div>`];
 
+  if ($('#fiche_etab')) { $('#fiche_etab').innerHTML = ''; $('#fiche_etab').style.display = 'none'; }
   for (const f of F) {
     const id = 'fc_' + f.code;
+    if (estDouble() && f.code === 'adresse_etab') h.push('<div id="debut_etab"></div>');
     if (f.groupe) h.push(`<div style="padding:12px 16px 4px;font-weight:bold;
       color:var(--ardoise);border-top:1px solid var(--trait);background:var(--trame)">${f.groupe}</div>`);
     let champ;
@@ -671,6 +701,16 @@ function dessineFiche() {
   }
   h.push('</details>');
   $('#fiche').innerHTML = h.join('');
+  // combiné : l'identification de l'établissement passe dans la partie 2
+  const debut = document.getElementById('debut_etab');
+  if (debut && $('#fiche_etab')) {
+    const z = $('#fiche_etab');
+    z.innerHTML = '';
+    let n = debut.nextElementSibling;
+    while (n) { const s = n.nextElementSibling; z.appendChild(n); n = s; }
+    debut.remove();
+    z.style.display = 'block';
+  }
 
   // **Raison sociale et nom du chantier : repris de la section du haut.**
   // Saisis une seule fois; l'onglet les affiche en lecture seule.
@@ -893,6 +933,7 @@ function dessine() {
   }
 
   $('#liste').innerHTML = html.join('');
+  majParties();
   $('#liste').querySelectorAll('input[type=checkbox]').forEach(i => {
     i.addEventListener('change', e => {
       const n = +e.target.dataset.n;
