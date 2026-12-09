@@ -415,12 +415,27 @@ function majComptes() {
     d.querySelector('.n_risq').textContent = n ? ` (${n})` : '';
   });
 }
+// **Niveau de risque initial sur chaque case** (comme la grille du chantier, Martin,
+// 9 décembre 2026) : le niveau le plus élevé des situations de la case; le détail au survol.
+const ORDRE_NIV = ['FAIBLE', 'MODÉRÉ', 'ÉLEVÉ', 'TRÈS ÉLEVÉ', 'CRITIQUE', 'LOW', 'MODERATE', 'HIGH', 'VERY HIGH', 'CRITICAL'];
+const rangNiv = x => ORDRE_NIV.indexOf(x) % 5;
+function niveauCase(i) {
+  return i.s.map(n => (D.situations[n] || {}).n || '').filter(Boolean)
+            .sort((a, b) => rangNiv(b) - rangNiv(a))[0] || '';
+}
+function badgeNiveau(i) {
+  const v = niveauCase(i);
+  return v ? ` <span class="risque ${v.split(' ')[0]}" style="display:inline-block;padding:1px 6px;margin-left:4px;font-size:10px;vertical-align:1px">${v}</span>` : '';
+}
+function infoNiveaux(i) {
+  return i.s.filter(n => D.situations[n]).map(n => `${n} · ${D.situations[n].t} : ${D.situations[n].n}`).join('\n').replace(/"/g, '&quot;');
+}
 function remplirRisques() {
   const z = $('#risques_etab');
   if (!z || z.children.length) return;
   z.innerHTML = RISQ.groupes.map(g => `<details style="margin:2px 0"><summary style="cursor:pointer;font-weight:600">${g.nom}<span class="n_risq" style="color:var(--orange);margin-left:6px"></span></summary>
     <div style="display:flex;flex-wrap:wrap;gap:2px 20px;padding:4px 0 8px 18px">${g.items.map(i =>
-      `<label style="white-space:nowrap"><input type="checkbox" value="${i.code}"> ${i.nom}</label>`).join('')}</div></details>`).join('');
+      `<label style="white-space:nowrap" title="${nu(infoNiveaux(i))}"><input type="checkbox" value="${i.code}"> ${i.nom}${badgeNiveau(i)}</label>`).join('')}</div></details>`).join('');
   z.addEventListener('change', e => {
     const i = ITEMS_ETAB.find(x => x.code === e.target.value);
     if (!i) return;
