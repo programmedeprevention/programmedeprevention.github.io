@@ -485,6 +485,10 @@ function majLieux() {
 
 const $ = s => document.querySelector(s);
 let coches = new Set(), obligatoires = new Set();
+// **Les choix faits à la main tiennent** (Martin, 14 décembre 2026) : un
+// changement de métier, de type ou de « Cocher toutes » ne les efface plus.
+// n -> true (ajoutée à la main) ou false (retirée à la main).
+let MANUELS = new Map();
 let sauvetageRetire = false;
 
 // **Le sauvetage suit le travail en hauteur.** Coché d'office dès qu'un
@@ -949,6 +953,7 @@ function dessine() {
     i.addEventListener('change', e => {
       const n = +e.target.dataset.n;
       e.target.checked ? coches.add(n) : coches.delete(n);
+      MANUELS.set(n, e.target.checked);
       if (D.sauvetage && n === D.sauvetage.cible) {
         sauvetageRetire = !e.target.checked;
       } else if (D.sauvetage && D.sauvetage.hauteur.includes(n)
@@ -1041,7 +1046,11 @@ for (const id of ['#met', '#met2', '#met3'])
 document.addEventListener('change', () => { CODE = ''; }, true);
 document.addEventListener('input', () => { CODE = ''; }, true);
 $('#filtre').addEventListener('change', dessine);
-if ($('#mo_tout')) $('#mo_tout').addEventListener('change', () => { applique(); dessineTronc(); });
+if ($('#mo_tout')) $('#mo_tout').addEventListener('change', () => {
+  // cocher « toutes » annule les retraits faits à la main; décocher les garde
+  if ($('#mo_tout').checked) for (const [n, v] of [...MANUELS]) if (!v) MANUELS.delete(n);
+  applique(); dessineTronc();
+});
 $('#cherche').addEventListener('input', dessine);
 
 // **Tout sélectionner** : coche les situations affichées (filtre ou recherche en cours);
@@ -1055,11 +1064,11 @@ $('#cocher').addEventListener('click', () => {
   if (!cases.length) return;
   const tout = cases.every(x => x.checked);
   if (tout) {
-    cases.forEach(x => { const n = +x.dataset.n; if (!obligatoires.has(n)) coches.delete(n); });
+    cases.forEach(x => { const n = +x.dataset.n; if (!obligatoires.has(n)) { coches.delete(n); MANUELS.set(n, false); } });
   } else {
     const n = cases.filter(x => !x.checked).length, t = coches.size + n;
     if (t > 120 && !confirm(`Select the ${n} situations shown? The program will then have ${t} situations: it will be very long.`)) return;
-    cases.forEach(x => coches.add(+x.dataset.n));
+    cases.forEach(x => { coches.add(+x.dataset.n); MANUELS.set(+x.dataset.n, true); });
   }
   sauvetageAuto();
   dessine();
@@ -1396,6 +1405,23 @@ let REPRISE = null, REPRISE_SIT = null;
     dessine();
   };
 }
+// **Les choix faits à la main passent en dernier**, après le métier, les
+// obligatoires communes, « Cocher toutes » et la reprise.
+{
+  const _a = applique;
+  applique = function () {
+    _a();
+    if (!MANUELS.size) return;
+    const ret = estPA() ? (D.retirees_pa || []) : [];
+    for (const [n, v] of MANUELS) {
+      if (v) { if (D.situations[n] && dansCtx(D.contexte[n]) && !ret.includes(n)) coches.add(n); }
+      else if (!obligatoires.has(n)) coches.delete(n);
+    }
+    if (D.sauvetage && MANUELS.get(D.sauvetage.cible) === false) sauvetageRetire = true;
+    sauvetageAuto();
+    dessine();
+  };
+}
 async function decoderCode(code) {
   const [v, t] = code.split(':');
   const b64 = t.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - t.length % 4) % 4);
@@ -1453,6 +1479,7 @@ async function reprendre() {
   applique();
   // les situations de la demande, plus celles qui restent obligatoires
   coches = new Set([...(s.situations || []), ...obligatoires]);
+  MANUELS = new Map();
   sauvetageRetire = !!(D.sauvetage && hauteurRetenue() && !coches.has(D.sauvetage.cible));
   dessineTronc();
   for (const [code, t] of Object.entries(s.tronc || {})) {
